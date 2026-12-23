@@ -21,3 +21,14 @@ Nothing here comes through a set-aside lineage (huc6270-python docs/provenance.m
 The struct the first paragraph calls `BoardOptions` is `VdcOptions` in the code (`src/chip.rs`);
 no `BoardOptions` exists in `src/`. The reference has moved on to `a7170c4` (a 65,536-word video
 memory option), which this crate has not carried.
+
+## Note of 2026-12-23 (the raster compare and the scroll's place)
+
+`src/sequencer.rs` and `src/chip.rs` carry huc6270-python `ee7c482` (pcengine-python
+`docs/raster-line.md`): the raster compare 15 dots before the display width's end, scheduled at
+the display start from HDW and the dot clock; the scroll taken once a line 34 dots before the
+display start with BXR, CR's layer bits and the vertical counter (`byr_written`); a compare still
+owed made at the line step. `src/raster_tests.rs` transcribes the tests `ee7c482` added or
+changed, with the reference's `tests/raster.py` sync generator inlined. `scripts/fetch_reference.sh`
+pins `ee7c482`; `a7170c4`'s `vram_words` option, which lies between it and `bd8ac38`, is still
+not carried (the crate fits 32,768 words, the reference's default).

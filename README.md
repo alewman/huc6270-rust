@@ -32,16 +32,19 @@ too many sprites on a line, and the end of a block copy within its memory.
 
 ## What works, and what does not
 
-**Works.** Everything the reference had at its commit `bd8ac38`: the register file and the
-processor's port, the access moments and the wait, line and frame timing, the background, the
-sprites with priority, collision and overflow, both block copies, burst mode, the status and
-interrupt flags, and two options for the PC-FX (a 16-bit port, the display pin as a tenth
-output bit). State is serialisable with serde; the host's options are kept out of it.
+**Works.** Everything the reference had at its commit `ee7c482`: the register file and the
+processor's port, the access moments and the wait, line and frame timing (the raster compare
+15 dots before the display width's end, the scroll taken once a line 34 dots before the
+display start), the background, the sprites with priority, collision and overflow, both block
+copies, burst mode, the status and interrupt flags, and two options for the PC-FX (a 16-bit
+port, the display pin as a tenth output bit). State is serialisable with serde; the host's
+options are kept out of it.
 
-**Not here.** The reference's later option for 65,536 words of video memory (`vram_words`, its
-commit `a7170c4`) has not been carried to Rust. Colours, sync generation and the picture are
-the HuC6260's, in pcengine-rust. The host calls the chip at the start of each line and collects
-each line's row.
+**Not here.** The reference's option for 65,536 words of video memory (`vram_words`, its
+commit `a7170c4`, which `ee7c482` includes) has not been carried to Rust: the crate fits the
+32,768 words of the PC Engine, the reference's default, which the checks run it at. Colours,
+sync generation and the picture are the HuC6260's, in pcengine-rust. The host calls the chip
+at the start of each line and collects each line's row.
 
 **Not known.** This repository adds no evidence about the real chip. Its checks compare it with
 huc6270-python, so it is as right as the reference and no more. The reference's README says
@@ -89,19 +92,20 @@ either matches the chip.
 | Check | What runs | Passing shows |
 | --- | --- | --- |
 | Side by side with huc6270-python (`scripts/lockstep.py`) | 80 generated cases, a few hundred processor accesses each over three frames, across both port widths, three dot clocks, several line lengths and every option | 80 of 80 identical: every value read with its time and the processor's wait, a checksum of every row, the interrupt line, and the final video memory, sprite table and registers |
-| Seeded faults (`scripts/seeded_faults.py`) | 36 one-line faults put into the code one at a time | 36 of 36 caught: the checks can fail (three were missed at first, and the cases were widened until they were caught) |
-| `cargo test` | two tests of a cropped row and this README's example | 3 pass |
+| Seeded faults (`scripts/seeded_faults.py`) | 54 one-line faults put into the code one at a time: the 36 of 2026-12-07 (one updated) and 18 for the raster compare and the scroll's place | 54 of 54 caught: the checks can fail (three were missed at first, and the cases were widened until they were caught) |
+| `cargo test` | 19 unit tests (two of a cropped row, and the 17 that huc6270-python `ee7c482` added or changed: the raster flag's place, the scroll taken once a line, BYR + 1, CR and BXR with the scroll, reads near the flag) and this README's example | 20 pass |
 | pcengine-rust's own checks | the chip inside a whole console, against pcengine-python | recorded in that repository |
 
-The first two rows were last run on 2026-12-07 at `c9370fc` (`scripts/ladder.sh --faults`),
-and only documents have changed since. `cargo test --release` gave 3 passed on 2026-12-22 with
-this README. [docs/status.md](docs/status.md) has each command, count, commit and date.
+The first three rows were last run on 2026-12-23 at `f8025cf` (`scripts/ladder.sh --faults`,
+branch `carry-pce-raster`): 80 of 80 cases identical to huc6270-python `ee7c482` (fresh
+reference traces), 54 of 54 faults caught, `cargo test --release` 20 passed.
+[docs/status.md](docs/status.md) has each command, count, commit and date.
 
 ```console
 cargo test --release                     # seconds, needs nothing else
 PYTHON=pypy3 scripts/fetch_reference.sh  # huc6270-python at its pinned commit, into external/
 scripts/ladder.sh                        # format, lints, tests, the 80 cases; needs rustup
-scripts/ladder.sh --faults               # the same, then the 36 faults
+scripts/ladder.sh --faults               # the same, then the 54 faults
 ```
 
 Continuous integration runs the format check, the lints and `cargo test`; the side-by-side
@@ -114,11 +118,13 @@ the specification, where hardware behaviour is defined and corrected; the Rust o
 transcribes it line by line and must match it on every value and every row; the fast one makes
 that faster without changing a result. So a wrong behaviour found here is not fixed here: it is
 reported to huc6270-python with a way to reproduce it, fixed there, and carried down. This
-crate transcribes huc6270-python commit `bd8ac38`; the reference has since moved to `a7170c4`.
-It was pcengine-rust's video module until 2026-12-07, when the chip became a repository of its
-own because a second machine (the PC-FX) needs it.
-[pcengine-rust](https://github.com/alewman/pcengine-rust) depends on it at `c9370fc`, and
-supergrafx-rust and pcenginecd-rust are built on that board.
+crate transcribes huc6270-python commit `ee7c482` (the raster compare and the scroll's place,
+2026-12-23); `a7170c4`'s `vram_words` option, which lies between `ee7c482` and the `bd8ac38`
+it was first transcribed from, is not carried. It was pcengine-rust's video module until
+2026-12-07, when the chip became a repository of its own because a second machine (the PC-FX)
+needs it. [pcengine-rust](https://github.com/alewman/pcengine-rust) depends on it at `c9370fc`
+on `main`, and at `f8025cf` on its `carry-pce-raster` branch pending merge; supergrafx-rust
+and pcenginecd-rust are built on that board.
 
 ## More to read
 

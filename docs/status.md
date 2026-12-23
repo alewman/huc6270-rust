@@ -6,6 +6,41 @@ the Rust transcription of huc6270-python, the Python reference: every count here
 with that reference (execution fidelity). Nothing here ran on a real console, and none of it is
 evidence about the real chip.
 
+## 2026-12-23: the raster compare and the scroll's place (branch `carry-pce-raster`, gate at `f8025cf`)
+
+Transcribed from huc6270-python `ee7c482` (pcengine-python `docs/raster-line.md`, "What the Rust
+versions must carry", items 1-7). The gate is `scripts/ladder.sh --faults` with the reference at
+`ee7c482` (`scripts/fetch_reference.sh`, PyPy for the reference), on the gaming PC's WSL2 (16
+threads, `nice -n 5`, 2026-12-23 18:18:03-18:19:57 UTC, `JOBS=2`, job-budget 113.93 s, peak
+638.3 MiB, oom_kill 0):
+
+| Step | Result |
+| --- | --- |
+| fmt, clippy `-D warnings` (stable) | clean |
+| `cargo test --release` | **20 pass**: the two cropped-row tests, the 17 tests `ee7c482` added or changed (`src/raster_tests.rs`), and the README's example |
+| Lockstep, `scripts/lockstep.py --cases 80` | **80 of 80 cases identical** to `ee7c482` (fresh reference traces): every value read with its time and the CPU's hold, every row's CRC-32 and the IRQ line, the final VRAM, SAT and registers |
+| Seeded faults, `scripts/seeded_faults.py` | **54 of 54 caught**: the 36 before (the BYR fault updated) and 18 new for the new lines; the new ones by `cargo test` |
+
+**What changed.** `src/sequencer.rs`: `RASTER_COMPARE_DOTS` 15 and `SCROLL_LATCH_DOTS` 34
+replace `RASTER_COMPARE_CLOCKS` and 16; `rcr_compared` out, `compare_owed` and `stepped` in; the
+latch is scheduled in `hsync` with the HDS of that moment, at the display start less 34 dots (at
+the step when the display would start past the next step); the raster compare is scheduled at
+the display start from HDW and the dot clock, on every line (blanking and burst mode too); a
+compare still owed is made at the step; `cr_cache` is taken with the scroll (`seq_first_display_line`,
+`seq_compare`). `src/chip.rs`: `bg_y_counter` out; `bg_y_offset` is the vertical scroll counter,
+counted where it is taken; `byr_written` is set by either BYR byte and cleared when the scroll is
+taken; `latch_scroll(first_line)`. `src/raster_tests.rs` transcribes the tests `ee7c482` added or
+changed with the reference's `tests/raster.py` sync generator. The reference pin moves
+`bd8ac38` -> `ee7c482`; `a7170c4`'s `vram_words` option, which lies between them, is still not
+carried (the crate fits 32,768 words, the reference's default, which the lockstep runs it at).
+The saved state's shape changed (item 7): pcengine-rust raises its state version 3 -> 4, and
+pcengine-rust's carry pins this crate at `f8025cf`. Nothing here ran on a real console: the
+places of the compare and the scroll are OBSERVED on two emulators and FITTED to Mesen2's
+numbers (pcengine-python's docs/raster-line.md).
+
+**Branches.** `main` is `5991057`; `carry-pce-raster` is `f8025cf` (this carry: code `f8025cf`
+plus this documentation commit). Nothing pushed.
+
 ## 2026-12-22: where `main` stands, and the quick check
 
 | Check | Command | Count | Commit, date |
