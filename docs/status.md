@@ -10,9 +10,9 @@ evidence about the real chip.
 
 Transcribed from huc6270-python `ee7c482` (pcengine-python `docs/raster-line.md`, "What the Rust
 versions must carry", items 1-7). The gate is `scripts/ladder.sh --faults` with the reference at
-`ee7c482` (`scripts/fetch_reference.sh`, PyPy for the reference), on the gaming PC's WSL2 (16
-threads, `nice -n 5`, 2026-12-23 18:18:03-18:19:57 UTC, `JOBS=2`, job-budget 113.93 s, peak
-638.3 MiB, oom_kill 0):
+`ee7c482` (`scripts/fetch_reference.sh`, PyPy for the reference), run on 2026-12-23 on two
+machines, first under WSL2, then again from the start on a Linux one, with the same counts and
+each fault caught by the same check:
 
 | Step | Result |
 | --- | --- |
@@ -38,8 +38,8 @@ pcengine-rust's carry pins this crate at `f8025cf`. Nothing here ran on a real c
 places of the compare and the scroll are OBSERVED on two emulators and FITTED to Mesen2's
 numbers (pcengine-python's docs/raster-line.md).
 
-**Branches.** `main` is `5991057`; `carry-pce-raster` is `f8025cf` (this carry: code `f8025cf`
-plus this documentation commit). Nothing pushed.
+**Branches.** `main` is `5991057`; `carry-pce-raster` is this carry (code `f8025cf`, documents
+after it). Nothing pushed.
 
 ## 2026-12-22: where `main` stands, and the quick check
 

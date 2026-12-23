@@ -49,7 +49,8 @@ at the start of each line and collects each line's row.
 **Not known.** This repository adds no evidence about the real chip. Its checks compare it with
 huc6270-python, so it is as right as the reference and no more. The reference's README says
 what that rests on: manuals and hardware notes, nothing run on a real console, a few fitted
-values, and PC-FX options that are guesses. The crate is version 0.1.0 and not on crates.io;
+values (the 15 and 34 dots above are fitted to another emulator's behaviour), and PC-FX options
+that are guesses. The crate is version 0.1.0 and not on crates.io;
 depend on it by git revision.
 
 ## A short example
