@@ -1,13 +1,42 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Status
 
-The gate is `scripts/ladder.sh [--faults]` (after `scripts/fetch_reference.sh`). Tier `x-rust`:
-execution fidelity against huc6270-python; nothing here ran on a real console.
+The gate is `scripts/ladder.sh [--faults]` (after `scripts/fetch_reference.sh`). This crate is
+the Rust transcription of huc6270-python, the Python reference: every count here is agreement
+with that reference (execution fidelity). Nothing here ran on a real console, and none of it is
+evidence about the real chip.
+
+## 2026-12-22: where `main` stands, and the quick check
+
+| Check | Command | Count | Commit, date |
+| --- | --- | --- | --- |
+| The tests | `cargo test --release` (rustc 1.93.1, a new target directory) | 3 passed: the cropped row, raw pixels of a cropped row, and the README's example (which changed that day) | the documentation branch on `c9370fc`, 2026-12-22 |
+| The whole gate with faults | `scripts/ladder.sh --faults` | 80 of 80 cases identical; 36 of 36 faults caught (the table below) | `c9370fc`, 2026-12-07 |
+
+**Not rerun, and why that is taken as safe.** `c9370fc` is the head of `main` and the commit
+the ladder ran on: nothing has changed since but documents. The README is compiled into the
+crate's documentation tests, so a README change is covered by `cargo test`, rerun above.
+
+**Upstream: one change is waiting.** The reference is huc6270-python `bd8ac38`
+(`scripts/fetch_reference.sh`). Its `main` is `a7170c4` (2026-12-08), which adds `vram_words`:
+32,768 words (the default, the PC Engine) or the chip's whole 65,536-word space, for the PC-FX.
+This crate has no such option (`VRAM_WORDS` is a constant in `src/chip.rs`). The default is
+unchanged in the reference, so the PC Engine machines are not affected; a Rust PC-FX would need
+the carry: transcribe `a7170c4`, move the pin, widen the generated cases to cover the option.
+
+**Downstream.** pcengine-rust depends on this crate at `c9370fc` (its `Cargo.toml`), and
+supergrafx-rust and pcenginecd-rust are built on that board. huc6270-rust-fast, the speed fork,
+was made from `c9370fc`; this documentation branch is still to be merged there (it will meet the
+fork's own README, which the fork keeps).
+
+**Branches.** `main` equals the public repository's `main` (`c9370fc`). A local branch
+`next-due` points at an ancestor of `main` and holds nothing `main` lacks. `docs-2026-12-22` is
+local and not pushed.
 
 ## 2026-12-07: the crate, broken out of pcengine-rust's `src/vdc/` (reference huc6270-python `bd8ac38`)
 
-`TMPDIR=<on /data> JOBS=1 nice taskset -c 0-19,21-31 scripts/ladder.sh --faults` (rustc 1.93.1,
-fmt and clippy from rustup stable, the reference on PyPy 7.3.23):
+`TMPDIR=<a folder with room> JOBS=1 nice taskset -c 0-19,21-31 scripts/ladder.sh --faults`
+(rustc 1.93.1, fmt and clippy from rustup stable, the reference on PyPy 7.3.23):
 
 | Step | Result |
 | --- | --- |
