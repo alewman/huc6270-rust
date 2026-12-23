@@ -15,3 +15,9 @@ pcengine-python's) document of that name.
 ## Author respect
 
 Nothing here comes through a set-aside lineage (huc6270-python docs/provenance.md).
+
+## Note of 2026-12-22 (documentation pass)
+
+The struct the first paragraph calls `BoardOptions` is `VdcOptions` in the code (`src/chip.rs`);
+no `BoardOptions` exists in `src/`. The reference has moved on to `a7170c4` (a 65,536-word video
+memory option), which this crate has not carried.
