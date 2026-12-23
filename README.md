@@ -94,8 +94,8 @@ either matches the chip.
 | pcengine-rust's own checks | the chip inside a whole console, against pcengine-python | recorded in that repository |
 
 The first two rows were last run on 2026-12-07 at `c9370fc` (`scripts/ladder.sh --faults`),
-which is still the head of `main`. `cargo test --release` gave 3 passed on 2026-12-22 with this
-README. [docs/status.md](docs/status.md) has each command, count, commit and date.
+and only documents have changed since. `cargo test --release` gave 3 passed on 2026-12-22 with
+this README. [docs/status.md](docs/status.md) has each command, count, commit and date.
 
 ```console
 cargo test --release                     # seconds, needs nothing else
