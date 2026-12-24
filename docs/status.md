@@ -9,10 +9,10 @@ evidence about the real chip.
 ## 2026-12-24: the blanking flag hangs from the display start (branch `carry-pce-line`, gate at `9cf60cc`)
 
 Transcribed from huc6270-python `adadbe0` (pcengine-python `docs/raster-line.md`, "What the Rust
-versions must carry": the blanking flag's place and the late latch). The gate is
+versions must carry": the blanking flag's place and the early latch). The gate is
 `scripts/ladder.sh --faults` with the reference at `adadbe0` (`scripts/fetch_reference.sh`, PyPy
-for the reference), on the gaming PC's WSL2 (16 threads, `nice -n 5`, 2026-12-24
-00:41:48-00:44:09 UTC, `JOBS=2`):
+for the reference), run on 2026-12-24 on two machines, first under WSL2, then again from the
+start on a Linux one, with the same counts and each fault caught by the same check:
 
 | Step | Result |
 | --- | --- |
@@ -23,8 +23,8 @@ for the reference), on the gaming PC's WSL2 (16 threads, `nice -n 5`, 2026-12-24
 
 **What changed.** `src/sequencer.rs`: `vblank_lead` (24 dots before the display start, `VBLANK_LEAD`;
 0 is the display start itself) for `vblank_dots`; the flag is scheduled at the display start
-less `vblank_lead` dots on every line, at the step when the display would start past the next
-step; the scroll's place is `max(mclk, start - 34 dots)`, an `Event::EarlyLatch` when it falls
+less `vblank_lead` dots on the line that begins the vertical blanking, at the step when the
+display would start past the next step; the scroll's place is `max(mclk, start - 34 dots)`, an `Event::EarlyLatch` when it falls
 before the line step and `Event::Latch` otherwise; `stepped` out, `seq_latch(first_line)` in
 place of `seq_first_display_line`. `src/chip.rs`: `Vdc::new`/`with_options` take `vblank_lead:
 i64` (`VBLANK_LEAD` 24). `src/raster_tests.rs`: the four tests `adadbe0` added; the tests'
@@ -35,8 +35,8 @@ reference pin moves `ee7c482` -> `adadbe0`; the saved state's shape changed (`vb
 carry pins this crate at `9cf60cc`. Nothing here ran on a real console: the place of the flag
 is OBSERVED on two emulators and the 24 is FITTED (pcengine-python docs/raster-line.md).
 
-**Branches.** `main` is `5991057`; `carry-pce-line` is this carry (code `9cf60cc` plus this
-documentation commit), stacked on `carry-pce-raster` (`0802877`). Nothing pushed.
+**Branches.** `main` is `5991057`; `carry-pce-line` is this carry (code `9cf60cc`, documents
+after it), stacked on `carry-pce-raster` (`0802877`). Nothing pushed.
 
 ## 2026-12-23: the raster compare and the scroll's place (branch `carry-pce-raster`, gate at `f8025cf`)
 
