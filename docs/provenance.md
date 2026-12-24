@@ -32,3 +32,11 @@ owed made at the line step. `src/raster_tests.rs` transcribes the tests `ee7c482
 changed, with the reference's `tests/raster.py` sync generator inlined. `scripts/fetch_reference.sh`
 pins `ee7c482`; `a7170c4`'s `vram_words` option, which lies between it and `bd8ac38`, is still
 not carried (the crate fits 32,768 words, the reference's default).
+
+## Note of 2026-12-24 (the blanking flag's place)
+
+`src/sequencer.rs` and `src/chip.rs` carry huc6270-python `adadbe0`: the vertical blanking flag
+hangs from the display start, `vblank_lead` = 24 dots before it (`VBLANK_LEAD`; 0 is the display
+start), moving with HDS; the first display line's scroll is an early latch when its place falls
+before the line step. `src/raster_tests.rs` transcribes the four tests `adadbe0` added.
+`scripts/fetch_reference.sh` pins `adadbe0`; `vram_words` is still not carried.

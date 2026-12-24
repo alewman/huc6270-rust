@@ -6,6 +6,38 @@ the Rust transcription of huc6270-python, the Python reference: every count here
 with that reference (execution fidelity). Nothing here ran on a real console, and none of it is
 evidence about the real chip.
 
+## 2026-12-24: the blanking flag hangs from the display start (branch `carry-pce-line`, gate at `9cf60cc`)
+
+Transcribed from huc6270-python `adadbe0` (pcengine-python `docs/raster-line.md`, "What the Rust
+versions must carry": the blanking flag's place and the late latch). The gate is
+`scripts/ladder.sh --faults` with the reference at `adadbe0` (`scripts/fetch_reference.sh`, PyPy
+for the reference), on the gaming PC's WSL2 (16 threads, `nice -n 5`, 2026-12-24
+00:41:48-00:44:09 UTC, `JOBS=2`):
+
+| Step | Result |
+| --- | --- |
+| fmt, clippy `-D warnings` (stable) | clean |
+| `cargo test --release` | **24 pass**: the two cropped-row tests, the 17 tests `ee7c482` added or changed, the 4 `adadbe0` added (`src/raster_tests.rs`), and the README's example |
+| Lockstep, `scripts/lockstep.py --cases 80` | **80 of 80 cases identical** to `adadbe0` (fresh reference traces) |
+| Seeded faults, `scripts/seeded_faults.py` | **59 of 59 caught** |
+
+**What changed.** `src/sequencer.rs`: `vblank_lead` (24 dots before the display start, `VBLANK_LEAD`;
+0 is the display start itself) for `vblank_dots`; the flag is scheduled at the display start
+less `vblank_lead` dots on every line, at the step when the display would start past the next
+step; the scroll's place is `max(mclk, start - 34 dots)`, an `Event::EarlyLatch` when it falls
+before the line step and `Event::Latch` otherwise; `stepped` out, `seq_latch(first_line)` in
+place of `seq_first_display_line`. `src/chip.rs`: `Vdc::new`/`with_options` take `vblank_lead:
+i64` (`VBLANK_LEAD` 24). `src/raster_tests.rs`: the four tests `adadbe0` added; the tests'
+`Some(-16)` becomes `VBLANK_LEAD`. `scripts/ref_trace.py`, `scripts/lockstep.py` and
+`src/bin/huc6270-trace.rs` take `vblank_lead` (the cases cover 0, 8, 12, 24 and 26). The
+reference pin moves `ee7c482` -> `adadbe0`; the saved state's shape changed (`vblank_lead` for
+`vblank_dots`, `EarlyLatch`), so pcengine-rust raises its state version 4 -> 5. pcengine-rust's
+carry pins this crate at `9cf60cc`. Nothing here ran on a real console: the place of the flag
+is OBSERVED on two emulators and the 24 is FITTED (pcengine-python docs/raster-line.md).
+
+**Branches.** `main` is `5991057`; `carry-pce-line` is this carry (code `9cf60cc` plus this
+documentation commit), stacked on `carry-pce-raster` (`0802877`). Nothing pushed.
+
 ## 2026-12-23: the raster compare and the scroll's place (branch `carry-pce-raster`, gate at `f8025cf`)
 
 Transcribed from huc6270-python `ee7c482` (pcengine-python `docs/raster-line.md`, "What the Rust
