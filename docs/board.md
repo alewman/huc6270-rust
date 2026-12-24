@@ -14,10 +14,10 @@ it; it moved here with its history, behaviour unchanged.
 ```rust
 use huc6270::{Vdc, VdcOptions};
 
-let mut vdc = Vdc::new(None, Some(-16), true); // the PC Engine's defaults
+let mut vdc = Vdc::new(None, 24, true); // the PC Engine's defaults (vblank_lead 24)
 let mut fx = Vdc::with_options(
     None,
-    Some(-16),
+    24,
     true,
     VdcOptions { port_width: 16, raw_pixels: true, ..VdcOptions::default() },
 );
@@ -26,7 +26,7 @@ vdc.hsync(0, 4); // the board's sync generator drives the line machine
 assert_eq!(vdc.pixel_row(1365 / 4).len(), 341);
 ```
 
-`Vdc::new(power_on, vblank_dots, dma_resumes)` takes the reference's arguments (`power_on` is any
+`Vdc::new(power_on, vblank_lead, dma_resumes)` takes the reference's arguments (`power_on` is any
 `RandomBits`, the board's generator); `VdcOptions` holds what a board supplies besides (the line
 geometry `line_clocks`/`hsync_clocks`, the 8/16 pin as `port_width`, `raw_pixels`), defaulting to
 the PC Engine's. The options are configuration, not state: they are kept out of serde, so the PC
@@ -34,5 +34,5 @@ Engine's save states keep their bytes, and a board puts its own back after a loa
 
 The example above was compiled and run by `cargo test` while it stood in the README; the
 README's present example is, and this copy is not. What each of the reference's arguments means
-(`vblank_dots`, `dma_resumes`, the line geometry, the PC-FX options and how far each is a
+(`vblank_lead`, `dma_resumes`, the line geometry, the PC-FX options and how far each is a
 guess) is in huc6270-python's `docs/board.md`.
