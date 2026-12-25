@@ -6,6 +6,63 @@ the Rust transcription of huc6270-python, the Python reference: every count here
 with that reference (execution fidelity). Nothing here ran on a real console, and none of it is
 evidence about the real chip.
 
+## 2026-12-25: the CPU waits while the next line's sprites are fetched (branch `carry-pce-sprite`, gate at `a420711`)
+
+Transcribed from huc6270-python `49ea495` (pcengine-python `docs/sprite-fetch.md`): in the
+blanking before a display line the sprite pattern fetch takes the VRAM from the display's end
+for `SPRITE_FETCH_DOTS` a pattern, 16 patterns at most, cut two characters before the display;
+while a word is pending, either byte of MAWR, MARR and VWR holds the CPU until it commits. What
+it rests on, kept in the comments: DOC for the slots taken (Hudson's manual, MWR table (b) and
+2.4.1 (6)), OBSERVED on Mesen2 for the wait and its start, Beetle PCE against (no such wait),
+HYPOTHESIS for SB read at the access; no console has judged it.
+
+The gate is `scripts/ladder.sh --faults` with the reference at `49ea495` (`scripts/fetch_reference.sh`,
+PyPy for the reference), run on 2026-12-25 with `JOBS=8`:
+
+| Step | Result |
+| --- | --- |
+| fmt, clippy `-D warnings` (stable) | clean |
+| `cargo test --release` | **47 pass**: 46 unit tests (the 23 before and the 23 tests `49ea495` added, `src/sprite_fetch_tests.rs`, 55 with their parameters) and the README's example |
+| Lockstep, `scripts/lockstep.py --cases 80` | **80 of 80 cases identical** to `49ea495` (fresh reference traces; the cases are not the 80 of before: see below) |
+| Seeded faults, `scripts/seeded_faults.py` | **87 of 87 caught and 1 equivalent (not counted)**: the 59 before and the 28 `49ea495` added (huc6270-python's nos. 73-100), plus one that huc6270-python cannot have |
+
+**Accesses held by the fetch, over the 80 cases**
+(`external/huc6270-python/.venv-pypy/bin/python -I scripts/fetch_holds.py`): an access counts
+when it waited and its wait ended at `sprite_fetch_end`, strictly after the display end.
+
+| SM | 8-bit port | 16-bit port |
+| --- | ---: | ---: |
+| 0 | 312 | 298 |
+| 1 | 35 | 48 |
+| 2 | 57 | 32 |
+| 3 | 147 | 118 |
+
+None is zero; 1,047 in all. The generator changed to reach the rule: both MWR choice lists
+include `0x0C` (SM 3, which the old cases never picked), the initial CR has the sprite layer
+on, and every case starts with a burst of word writes in the blanking after line 50's display
+(frame 1, after the first vertical blanking has taken MWR). The cases are therefore not the 80
+of before; the reference traces were made anew at `49ea495`.
+
+**The one Rust-only fault.** *The low byte of MAWR or MARR is stored before the stop.* No test
+and no lockstep case sees it: the byte is stored again when the board makes the access again
+(the same value), and nothing reads MAWR or MARR while the CPU is held, so it is equivalent
+and not counted (`EQUIVALENT` in `scripts/seeded_faults.py`). The other 28 new faults are
+caught by `cargo test`, except "a word write is stored at the time it was asked for", caught
+by the lockstep (46 of 80 cases identical).
+
+**What changed.** `src/chip.rs`: `SPRITE_FETCH_DOTS`, `HELD_REGISTERS`, `scan_sprites` taken
+out of `fetch_sprites`; `slot_time` goes on into the fetch after the display and in the
+blanking; `sprite_fetch_end`; `write` stops before the register is told apart for a held
+register (either byte) and `write16` catches up and waits before its low byte. `src/sequencer.rs`:
+`seq_line_to_come`, asking the events whether the line's step has run. `src/sprite_fetch_tests.rs`:
+the 23 tests of `tests/test_sprite_fetch.py` with `tests/raster.py`'s sync generator.
+`scripts/fetch_reference.sh` pins `49ea495`; `scripts/lockstep.py` and
+`scripts/seeded_faults.py` as above; `scripts/fetch_holds.py` new. The saved state's shape is
+unchanged (no field is new).
+
+**Branches.** `main` is `5585127`; `carry-pce-sprite` is this carry (code `a420711`, documents
+after it). Nothing pushed.
+
 ## 2026-12-24: the blanking flag hangs from the display start (branch `carry-pce-line`, gate at `9cf60cc`)
 
 Transcribed from huc6270-python `adadbe0` (pcengine-python `docs/raster-line.md`, "What the Rust

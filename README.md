@@ -32,14 +32,16 @@ too many sprites on a line, and the end of a block copy within its memory.
 
 ## What works, and what does not
 
-**Works.** Everything the reference had at its commit `adadbe0`: the register file and the
+**Works.** Everything the reference had at its commit `49ea495`: the register file and the
 processor's port, the access moments and the wait, line and frame timing (the raster compare
 15 dots before the display width's end, the scroll taken once a line 34 dots before the
 display start, the vertical blanking flag `vblank_lead` = 24 dots before the display start that
-the line's HDS gives), the background, the sprites with priority, collision and overflow, both
-block copies, burst mode, the status and interrupt flags, and two options for the PC-FX (a
-16-bit port, the display pin as a tenth output bit). State is serialisable with serde; the
-host's options are kept out of it.
+the line's HDS gives), the CPU's wait while the next line's sprite patterns are fetched (from
+the display's end, and at either byte of MAWR, MARR and VWR while a word is pending), the
+background, the sprites with priority, collision and overflow, both block copies, burst mode,
+the status and interrupt flags, and two options for the PC-FX (a 16-bit port, the display pin
+as a tenth output bit). State is serialisable with serde; the host's options are kept out of
+it.
 
 **Not here.** The reference's option for 65,536 words of video memory (`vram_words`, its
 commit `a7170c4`, which `adadbe0` includes) has not been carried to Rust: the crate fits the
@@ -48,7 +50,9 @@ sync generation and the picture are the HuC6260's, in pcengine-rust. The host ca
 at the start of each line and collects each line's row.
 
 **Not known.** This repository adds no evidence about the real chip. Its checks compare it with
-huc6270-python, so it is as right as the reference and no more. The reference's README says
+huc6270-python, so it is as right as the reference and no more. The sprite-fetch wait rests on
+Mesen2 alone (OBSERVED; Beetle PCE has no such wait) and its slots on Hudson's manual (DOC); no
+console has judged it (pcengine-python docs/sprite-fetch.md). The reference's README says
 what that rests on: manuals and hardware notes, nothing run on a real console, a few fitted
 values (the 15 and 34 dots above are fitted to another emulator's behaviour, and the 24 to
 photographs), and PC-FX options
@@ -94,21 +98,21 @@ either matches the chip.
 
 | Check | What runs | Passing shows |
 | --- | --- | --- |
-| Side by side with huc6270-python (`scripts/lockstep.py`) | 80 generated cases, a few hundred processor accesses each over three frames, across both port widths, three dot clocks, several line lengths and every option | 80 of 80 identical: every value read with its time and the processor's wait, a checksum of every row, the interrupt line, and the final video memory, sprite table and registers |
-| Seeded faults (`scripts/seeded_faults.py`) | 59 one-line faults put into the code one at a time: the 36 of 2026-12-07 (the vblank one replaced by five), 18 for the raster compare and the scroll's place (three updated), and one for the scroll taken past the next sync | 59 of 59 caught: the checks can fail (three were missed at first, and the cases were widened until they were caught) |
-| `cargo test` | 23 unit tests (two of a cropped row, the 17 that huc6270-python `ee7c482` added or changed, and the 4 `adadbe0` added: the blanking flag 24 dots before the display start at five HDS and three dot clocks, `vblank_lead` counting back, a display that never starts, the first display line at BYR at every HDS) and this README's example | 24 pass |
+| Side by side with huc6270-python (`scripts/lockstep.py`) | 80 generated cases (changed for the sprite fetch: both MWR lists include 0x0C, SM 3; the initial CR has the sprite layer on; every case starts with a word-write burst in the blanking after line 50's display), a few hundred processor accesses each over about three frames, across both port widths, three dot clocks, several line lengths and every option; `scripts/fetch_holds.py` counts the accesses held by the fetch at each SM and port | 80 of 80 identical: every value read with its time and the processor's wait, a checksum of every row, the interrupt line, and the final video memory, sprite table and registers; held accesses at SM 0-3 for the 8-bit and 16-bit ports: 312, 35, 57, 147 and 298, 48, 32, 118, none zero |
+| Seeded faults (`scripts/seeded_faults.py`) | 88 one-line faults put into the code one at a time: the 36 of 2026-12-07 (the vblank one replaced by five), 18 for the raster compare and the scroll's place (three updated), one for the scroll taken past the next sync, 28 for the sprite fetch (huc6270-python's nos. 73-100), and one that huc6270-python cannot have (the low byte of MAWR or MARR stored before the stop; an equivalent mutant: the byte is stored again when the access is made again, and nothing reads the register while the CPU is held) | 87 of 87 caught and 1 equivalent (not counted): the checks can fail (three were missed at first, and the cases were widened until they were caught) |
+| `cargo test` | 46 unit tests (two of a cropped row, the 17 that huc6270-python `ee7c482` added or changed, the 4 `adadbe0` added, and the 23 that `49ea495` added in `src/sprite_fetch_tests.rs`, 55 with their parameters) and this README's example | 47 pass |
 | pcengine-rust's own checks | the chip inside a whole console, against pcengine-python | recorded in that repository |
 
-The first three rows were last run on 2026-12-24 at `9cf60cc` (`scripts/ladder.sh --faults`,
-branch `carry-pce-line`): 80 of 80 cases identical to huc6270-python `adadbe0` (fresh
-reference traces), 59 of 59 faults caught, `cargo test --release` 24 passed.
-[docs/status.md](docs/status.md) has each command, count, commit and date.
+The first three rows were last run on 2026-12-25 at `a420711` (`scripts/ladder.sh --faults`,
+branch `carry-pce-sprite`): 80 of 80 cases identical to huc6270-python `49ea495` (fresh
+reference traces), 87 of 87 faults caught and 1 equivalent not counted, `cargo test --release`
+47 passed. [docs/status.md](docs/status.md) has each command, count, commit and date.
 
 ```console
 cargo test --release                     # seconds, needs nothing else
 PYTHON=pypy3 scripts/fetch_reference.sh  # huc6270-python at its pinned commit, into external/
 scripts/ladder.sh                        # format, lints, tests, the 80 cases; needs rustup
-scripts/ladder.sh --faults               # the same, then the 59 faults
+scripts/ladder.sh --faults               # the same, then the faults (87 caught, 1 equivalent)
 ```
 
 Continuous integration runs the format check, the lints and `cargo test`; the side-by-side
@@ -121,14 +125,14 @@ the specification, where hardware behaviour is defined and corrected; the Rust o
 transcribes it line by line and must match it on every value and every row; the fast one makes
 that faster without changing a result. So a wrong behaviour found here is not fixed here: it is
 reported to huc6270-python with a way to reproduce it, fixed there, and carried down. This
-crate transcribes huc6270-python commit `adadbe0` (the blanking flag hanging from the display
-start and the early latch, 2026-12-23); `a7170c4`'s `vram_words` option, which lies between
-`adadbe0` and the `bd8ac38` it was first transcribed from, is not carried. It was
-pcengine-rust's video module until 2026-12-07, when the chip became a repository of its own
-because a second machine (the PC-FX) needs it. [pcengine-rust](https://github.com/alewman/pcengine-rust)
-depends on it at `c9370fc` on `main`, and at `9cf60cc` on its `carry-pce-line` branch (stacked
-on `carry-pce-raster`) pending merge; supergrafx-rust and pcenginecd-rust are built on that
-board.
+crate transcribes huc6270-python commit `49ea495` (the CPU waits while the next line's sprites
+are fetched, 2026-12-24), over the blanking flag from the display start and the early latch
+(`adadbe0`) and the raster compare and the scroll's place (`ee7c482`); `a7170c4`'s `vram_words`
+option is not carried. It was pcengine-rust's video module until 2026-12-07, when the chip
+became a repository of its own because a second machine (the PC-FX) needs it.
+[pcengine-rust](https://github.com/alewman/pcengine-rust) depends on it at `9cf60cc` on `main`;
+the `carry-pce-line` branch (stacked on `carry-pce-raster`) is merged on main. supergrafx-rust
+and pcenginecd-rust are built on that board.
 
 ## More to read
 

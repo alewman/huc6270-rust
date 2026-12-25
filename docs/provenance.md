@@ -40,3 +40,18 @@ hangs from the display start, `vblank_lead` = 24 dots before it (`VBLANK_LEAD`; 
 start), moving with HDS; the first display line's scroll is an early latch when its place falls
 before the line step. `src/raster_tests.rs` transcribes the four tests `adadbe0` added.
 `scripts/fetch_reference.sh` pins `adadbe0`; `vram_words` is still not carried.
+
+## Note of 2026-12-25 (the CPU waits while sprites are fetched)
+
+`src/chip.rs` and `src/sequencer.rs` carry huc6270-python `49ea495` (pcengine-python
+`docs/sprite-fetch.md`): `SPRITE_FETCH_DOTS`, `HELD_REGISTERS`, `scan_sprites`,
+`sprite_fetch_end`, `slot_time` into the blanking, `seq_line_to_come` asked of the events;
+`write`/`write16` stop before changing anything for a held register or low byte. What the rule
+rests on is in the comments: DOC for the slots (Hudson's manual, MWR table (b), 2.4.1 (6));
+OBSERVED on Mesen2 for the wait and its start; Beetle PCE has no such wait; HYPOTHESIS for SB
+read at the access; no console has judged it. `src/sprite_fetch_tests.rs` transcribes
+`tests/test_sprite_fetch.py` (23 test functions, 55 with their parameters) with
+`tests/raster.py`'s sync generator. `scripts/fetch_reference.sh` pins `49ea495`;
+`scripts/lockstep.py` generates changed cases (SM 3, a blanking write burst) and
+`scripts/fetch_holds.py` counts the accesses held at each SM and port. `vram_words` is still
+not carried.
