@@ -41,6 +41,18 @@ start), moving with HDS; the first display line's scroll is an early latch when 
 before the line step. `src/raster_tests.rs` transcribes the four tests `adadbe0` added.
 `scripts/fetch_reference.sh` pins `adadbe0`; `vram_words` is still not carried.
 
+## Note of 2026-12-28 (the VRAM access time)
+
+`src/chip.rs` carries huc6270-python `bbcfbb1`'s `Vdc.access_done` and `schedule_commit` change,
+transcribed line for line (`ACCESS_LATENCY_DOTS` 6, `SYNC_WINDOW_DOTS` 8,
+`SYNC_REACHES_VDC_CLOCKS` 141). `src/access_time_tests.rs` transcribes
+`tests/test_access_time.py` (7 test functions); `src/sprite_fetch_tests.rs` follows the Python
+tests' updated expectations. `scripts/fetch_reference.sh` pins `bbcfbb1`;
+`scripts/seeded_faults.py` appends the 16 access-time faults. Evidence tags: TEST ROM (Covell's
+X-cycle: the 6-dot latency and the existence of the stop), FITTED (6 dots; the stop 6-10 dots,
+8 taken), OBSERVED on Mesen2 (the stop's place at the VDC's horizontal sync, 141 clocks); no
+console has judged the rule. `vram_words` is still not carried.
+
 ## Note of 2026-12-25 (the CPU waits while sprites are fetched)
 
 `src/chip.rs` and `src/sequencer.rs` carry huc6270-python `49ea495` (pcengine-python

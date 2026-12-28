@@ -6,6 +6,43 @@ the Rust transcription of huc6270-python, the Python reference: every count here
 with that reference (execution fidelity). Nothing here ran on a real console, and none of it is
 evidence about the real chip.
 
+## 2026-12-28: a CPU access to VRAM takes 6 dots and the sync stop (branch `access-time-2026-12-27`)
+
+Transcribed from huc6270-python `bbcfbb1` (pcengine-python `docs/vram-access.md`): a CPU
+access to VRAM takes `ACCESS_LATENCY_DOTS` = 6 at the next dot, then the CPU's next slot
+(`slot_time`), and none is done in the first `SYNC_WINDOW_DOTS` = 8 dots of the VDC's
+horizontal sync (`Vdc.access_done`; the sync is the VDC's own `(HDE + 1)` characters after
+the display width's end when that comes first, else the VCE's `SYNC_REACHES_VDC_CLOCKS` = 141
+clocks after `hsync`). The rule's evidence is the Python study's: TEST ROM for the 6-dot
+latency and for there being a stop (Covell's CPU test, "X-cycle" screen, against
+photographs); FITTED for 6 dots and 6-10 dots for the stop's length (8 taken); OBSERVED on
+Mesen2 for the stop's place (the VDC's horizontal sync, 141 clocks after it starts). No
+console has judged the rule; the library pictures neither confirm nor refute it.
+`src/chip.rs` transcribes `Vdc.access_done` line for line; `schedule_commit` sets
+`commit_at = self.access_done(mclk)`.
+
+`src/access_time_tests.rs` transcribes `tests/test_access_time.py` (7 test functions, 21
+with their parameters); `src/sprite_fetch_tests.rs` follows the Python tests' updated
+expectations (the let-go place, a word written at the step that ends a long display, the
+16-bit port waits) and adds `a_word_written_at_the_step_that_ends_a_long_display`. The
+README's example calls `vdc.catch_up(100)` before its assertion because a word write is no
+longer stored at once. Gate `scripts/ladder.sh --faults` on 2026-12-28 in WSL2 Ubuntu 24.04
+(rustc 1.100.1, `JOBS=4`, reference `bbcfbb1`):
+
+| Step | Result |
+| --- | --- |
+| fmt, clippy `-D warnings` (stable) | clean |
+| `cargo test --release` | **55 pass**: 54 unit tests (the 46 before, the 7 functions `bbcfbb1` added and the new sprite-fetch test) and the README's example |
+| Lockstep, `scripts/lockstep.py --cases 80` | **80 of 80 cases identical** to `bbcfbb1` (the reference's traces of `bbcfbb1` from the trial run) |
+| Seeded faults, `scripts/seeded_faults.py` | **103 of 103 caught, 1 equivalent (not counted)**: the 87 caught before (and the 1 equivalent of `49ea495`'s set) and the 16 access-time faults `bbcfbb1` added (each caught by `cargo test`) |
+
+**Saved state.** No state field is new; the state shape is unchanged. `scripts/fetch_reference.sh`
+pins `bbcfbb1` and `scripts/seeded_faults.py` appends the 16 faults. No speed claim: no change
+was aimed at speed, no profile was taken and no A/B was run here; the board's bench with this
+core is in pcengine-rust-fast's docs/status.md.
+
+**Branches.** `main` is `c705218`; `access-time-2026-12-27` is this carry. Nothing pushed.
+
 ## 2026-12-25: the CPU waits while the next line's sprites are fetched (branch `carry-pce-sprite`, gate at `a420711`)
 
 Transcribed from huc6270-python `49ea495` (pcengine-python `docs/sprite-fetch.md`): in the
