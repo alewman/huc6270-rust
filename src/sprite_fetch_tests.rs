@@ -13,7 +13,7 @@
 //! Times are master clocks from the fall of the sync of the line whose display has just been shown;
 //! the line lasts 1365. Worked out by hand: display end = 237 + (HDS + 1 + HDW + 1) * 8 * divider.
 
-use crate::chip::Vdc;
+use crate::chip::{Vdc, ACCESS_LATENCY_DOTS};
 use crate::regs as r;
 use crate::sequencer::VBLANK_LEAD;
 
@@ -278,10 +278,12 @@ fn word_written(raster: &mut Raster, held: &mut Vec<i64>, at: i64) {
     raster.write(held, 3, 0x12, at);
 }
 
-/// A word written `at` clocks into display line `line`: when it reaches the VRAM.
+/// A word that wants the VRAM `at` clocks into display line `line`, so written its latency
+/// earlier: when it reaches the VRAM.
 fn let_go(raster: &mut Raster, held: &mut Vec<i64>, line: i64, at: i64) -> i64 {
     let zero = line_at(line);
-    word_written(raster, held, zero + at);
+    let latency = ACCESS_LATENCY_DOTS * raster.divider;
+    word_written(raster, held, zero + at - latency);
     while raster.vdc.bsy() {
         let next = raster.mclk + 1;
         raster.run_to(next);
@@ -359,7 +361,7 @@ fn before_and_after_the_fetch_the_blanking_is_the_cpus() {
     });
     assert_eq!(let_go(&mut raster, &mut held, 80, end - 1), end);
     assert_eq!(let_go(&mut raster, &mut held, 81, end), end);
-    assert_eq!(let_go(&mut raster, &mut held, 82, end + 40), end + 40);
+    assert_eq!(let_go(&mut raster, &mut held, 82, end + 8), end + 8);
     assert_eq!(let_go(&mut raster, &mut held, 83, 260), 260); // after the step, the fetch over
 }
 
@@ -409,10 +411,11 @@ fn a_fetch_that_runs_past_the_line_step_still_holds_the_vram() {
     });
     assert_eq!(let_go(&mut raster, &mut held, 80, 1365 + 237 + 1), 1634); // display line 81 has had its step
     assert_eq!(let_go(&mut raster, &mut held, 126, 1365 + 237 + 1), 1634); // 127, not yet 128
+                                                                           // 128 has no sprites; the next dot, counted from the display's start (333 + 318 * 4)
     assert_eq!(
         let_go(&mut raster, &mut held, 127, 1365 + 237 + 1),
-        1365 + 237 + 1
-    ); // 128 has no sprites
+        1365 + 237 + 3
+    );
 }
 
 #[test]
@@ -426,9 +429,10 @@ fn a_display_as_long_as_the_line_waits_for_the_line_to_come() {
                 mwr: 3,
                 ..Opts::default()
             });
+            let free = if at == STEP { STEP + 3 } else { STEP }; // the next dot, counted from the display's start
             assert_eq!(
                 let_go(&mut raster, &mut held, 62, at),
-                STEP,
+                free,
                 "hdr {hdr:#06x} at {at}"
             );
             assert_eq!(
@@ -443,10 +447,42 @@ fn a_display_as_long_as_the_line_waits_for_the_line_to_come() {
             );
             assert_eq!(
                 let_go(&mut raster, &mut held, 127, at),
-                STEP,
+                free,
                 "hdr {hdr:#06x} at {at}"
             );
         }
+    }
+}
+
+#[test]
+fn a_word_written_at_the_step_that_ends_a_long_display() {
+    // wanted 24 clocks after the step; the dots count from the display's start
+    for hdr in [0x0428, 0x0440] {
+        let (mut raster, mut held) = make(Opts {
+            hdr,
+            mwr: 3,
+            ..Opts::default()
+        });
+        assert_eq!(
+            let_go(&mut raster, &mut held, 62, STEP + 24),
+            STEP + 27,
+            "hdr {hdr:#06x}"
+        );
+        assert_eq!(
+            let_go(&mut raster, &mut held, 63, STEP + 24),
+            STEP + 32,
+            "hdr {hdr:#06x}"
+        );
+        assert_eq!(
+            let_go(&mut raster, &mut held, 126, STEP + 24),
+            STEP + 32,
+            "hdr {hdr:#06x}"
+        );
+        assert_eq!(
+            let_go(&mut raster, &mut held, 127, STEP + 24),
+            STEP + 27,
+            "hdr {hdr:#06x}"
+        );
     }
 }
 
@@ -612,7 +648,7 @@ fn a_low_byte_held_leaves_the_words_whole() {
     assert_eq!(raster.vdc.vram[0x700], 0x1234);
     let at = raster.mclk + 45;
     raster.write(&mut held, 3, 0x56, at);
-    raster.advance(4);
+    raster.advance(45 + 28);
     assert_eq!(raster.vdc.vram[0x701], 0x5678);
     assert_eq!(held, vec![8 * 16 - 15]);
 }
@@ -677,7 +713,9 @@ fn the_16_bit_port_waits_once_and_stores_after_the_wait() {
     raster.write16(&mut held, 0, r::VRW as u16, zero + END);
     raster.write16(&mut held, 2, 0x1234, zero + END);
     raster.write16(&mut held, 2, 0x5678, zero + END + 10);
-    assert!(!raster.vdc.bsy()); // let go with the VRAM free, so the second word is stored at once
+    assert!(raster.vdc.vram[0x700] == 0x1234 && raster.vdc.bsy()); // let go; the second word has its own time
+    raster.run_to(zero + 1365 + 141 + 32); // ready at END + 152, in the sync's first dots
+    assert!(!raster.vdc.bsy());
     assert_eq!(held, vec![8 * 16 - 10]);
     assert_eq!(
         (raster.vdc.vram[0x700], raster.vdc.vram[0x701]),

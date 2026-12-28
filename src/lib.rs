@@ -21,6 +21,8 @@ pub mod sequencer;
 pub mod sprites;
 
 #[cfg(test)]
+mod access_time_tests;
+#[cfg(test)]
 mod raster_tests;
 #[cfg(test)]
 mod sprite_fetch_tests;

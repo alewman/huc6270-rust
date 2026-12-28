@@ -115,6 +115,22 @@ FAULTS = [
     ('the 16-bit port does not run the chip up to the write first', 'chip.rs', '        self.catch_up(mclk);\n        let register = self.regs.select as usize;\n        if HELD_REGISTERS.contains(&register) {\n            if self.serve && self.bsy() {\n                // `data_access` would wait: the board serves it first; neither byte is written', '        let register = self.regs.select as usize;\n        if HELD_REGISTERS.contains(&register) {\n            if self.serve && self.bsy() {\n                // `data_access` would wait: the board serves it first; neither byte is written'),
     ('a data read waits for a pending write too', 'chip.rs', '        if self.pending_read.is_some() {\n            // The word the last MARR write or VRR read asked for is not in the buffer yet (it', '        if self.bsy() {\n            // The word the last MARR write or VRR read asked for is not in the buffer yet (it'),
     ('a low byte of MAWR or MARR is stored before the stop (Rust only)', 'chip.rs', '        if HELD_REGISTERS.contains(&register) {\n            if self.serve && self.bsy() {\n                // `data_access` would wait: the board serves it first (module notes); stop before\n                // anything changes so the byte is stored only when the access is made again\n                self.serve_wanted = true;\n                return;\n            }', '        if HELD_REGISTERS.contains(&register) {\n            if self.serve && self.bsy() {\n                // fault: the low byte of MAWR or MARR is stored before the stop\n                if !msb && (register == r::MAWR || register == r::MARR) {\n                    self.regs.set_byte(register, value, msb);\n                }\n                self.serve_wanted = true;\n                return;\n            }'),
+    ('access time: 5 dots of latency', 'chip.rs', 'pub const ACCESS_LATENCY_DOTS: i64 = 6;', 'pub const ACCESS_LATENCY_DOTS: i64 = 5;'),
+    ('access time: 7 dots of latency', 'chip.rs', 'pub const ACCESS_LATENCY_DOTS: i64 = 6;', 'pub const ACCESS_LATENCY_DOTS: i64 = 7;'),
+    ('access time: the latency counted at 5 MHz whatever the dot clock', 'chip.rs', 'let mut when = mclk + ACCESS_LATENCY_DOTS * seq.divider;', 'let mut when = mclk + ACCESS_LATENCY_DOTS * 4;'),
+    ('access time: no wait for the next dot', 'chip.rs', 'when += (seq.active_start - when).rem_euclid(seq.divider);', 'when += 0 * (seq.active_start - when).rem_euclid(seq.divider);'),
+    ('access time: the slot looked for before the latency', 'chip.rs', '        when = self.slot_time(when);\n', '        when = self.slot_time(mclk) + when - mclk;\n'),
+    ('access time: no wait for a slot in the display', 'chip.rs', '        when = self.slot_time(when);\n', '        when = when;\n'),
+    ('access time: the stop is 7 dots long', 'chip.rs', 'pub const SYNC_WINDOW_DOTS: i64 = 8;', 'pub const SYNC_WINDOW_DOTS: i64 = 7;'),
+    ('access time: the stop is 9 dots long', 'chip.rs', 'pub const SYNC_WINDOW_DOTS: i64 = 8;', 'pub const SYNC_WINDOW_DOTS: i64 = 9;'),
+    ('access time: the stop is 4 clocks early', 'chip.rs', 'pub const SYNC_REACHES_VDC_CLOCKS: i64 = 141;', 'pub const SYNC_REACHES_VDC_CLOCKS: i64 = 137;'),
+    ('access time: the stop ends one clock late', 'chip.rs', 'if window <= when && when < end {', 'if window <= when && when <= end + 3 {'),
+    ('access time: the stop holds nothing at its first clock', 'chip.rs', 'if window <= when && when < end {', 'if window < when && when < end {'),
+    ("access time: the VDC's own sync does not begin the stop", 'chip.rs', 'if window - self.line_clocks < own && own < window {', 'if false {'),
+    ("access time: the VDC's own sync one character early", 'chip.rs', 'let own = seq.active_end + (self.regs.hde() + 1) * 8 * seq.divider;', 'let own = seq.active_end + self.regs.hde() * 8 * seq.divider;'),
+    ("access time: the VCE's sync of the line before", 'chip.rs', '        } else {\n            seq.origin + self.line_clocks\n        };\n        let mut window', '        } else {\n            seq.origin\n        };\n        let mut window'),
+    ('access time: the sync still counted from the line before', 'chip.rs', '        let sync = if seq.active_start < seq.origin {\n            seq.origin\n        } else {\n            seq.origin + self.line_clocks\n        };', '        let sync = seq.origin;'),
+    ("access time: an old display's sync still counts", 'chip.rs', 'if window - self.line_clocks < own && own < window {', 'if own < window {'),
 ]
 
 EQUIVALENT: dict[str, str] = {

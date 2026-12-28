@@ -102,6 +102,22 @@ pub const SPRITE_FETCH_DOTS: [i64; 4] = [4, 4, 8, 16];
 /// Mesen2, byte by byte (pcengine-python docs/sprite-fetch.md); Beetle PCE could not be asked there.
 pub const HELD_REGISTERS: [usize; 3] = [r::MAWR, r::MARR, r::VRW];
 
+/// From a CPU access to the word stored or in the read buffer, before any wait for a slot: 6
+/// dots. FITTED to a TEST ROM: Covell's CPU test, "X-cycle" screen, six VRAM block transfers
+/// on a PC Engine at the 5 MHz dot clock, two photographs (pcengine-python docs/vram-access.md).
+/// 5 and 7 do not fit with a wait to the next dot. That it counts dots at 7 and 10 MHz:
+/// OBSERVED on Mesen2, near 5 to 6.
+pub const ACCESS_LATENCY_DOTS: i64 = 6;
+/// No CPU access is done in the first 8 dots of the VDC's horizontal sync, on any line. TEST
+/// ROM (the same) for a stop of 6 to 10 dots once a line; its place OBSERVED on Mesen2 in
+/// eight line geometries, the photographs allowing it and a few others. What the chip does
+/// there: not known.
+pub const SYNC_WINDOW_DOTS: i64 = 8;
+/// The VDC's sync begins (HDE + 1) characters after its display width ends, or when the VCE's
+/// sync reaches it: master clocks after `hsync` falls in this model. FITTED: Mesen2's place,
+/// on our scale.
+pub const SYNC_REACHES_VDC_CLOCKS: i64 = 141;
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Vdc {
     /// The board's sync generator: master clocks per line, and the width of the horizontal sync
@@ -761,9 +777,34 @@ impl Vdc {
             self.commit_at = 1 << 62;
             return;
         }
-        self.commit_at = self.slot_time(mclk);
-        if self.commit_at <= mclk {
-            self.commit_pending();
+        self.commit_at = self.access_done(mclk);
+    }
+
+    /// When the access made at `mclk` is done: `ACCESS_LATENCY_DOTS` later at the next dot,
+    /// then at the CPU's next slot (`slot_time`), and not in the first `SYNC_WINDOW_DOTS` of
+    /// the horizontal sync.
+    pub fn access_done(&self, mclk: i64) -> i64 {
+        let seq = &self.seq;
+        let mut when = mclk + ACCESS_LATENCY_DOTS * seq.divider;
+        when += (seq.active_start - when).rem_euclid(seq.divider); // the dots count from the display's start
+        when = self.slot_time(when);
+        // the VCE's sync after the display last shown: this line's own until its display starts
+        let sync = if seq.active_start < seq.origin {
+            seq.origin
+        } else {
+            seq.origin + self.line_clocks
+        };
+        let mut window = sync + SYNC_REACHES_VDC_CLOCKS;
+        let own = seq.active_end + (self.regs.hde() + 1) * 8 * seq.divider;
+        if window - self.line_clocks < own && own < window {
+            // not an old one, of a line that had a display
+            window = own;
+        }
+        let end = window + SYNC_WINDOW_DOTS * seq.divider;
+        if window <= when && when < end {
+            end
+        } else {
+            when
         }
     }
 

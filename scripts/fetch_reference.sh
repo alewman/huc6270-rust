@@ -3,6 +3,10 @@
 # The reference, huc6270-python at the commit below, into external/ with a PyPy venv.
 # Usage: scripts/fetch_reference.sh [SOURCE]   (a git URL or a local clone; default GitHub)
 set -euo pipefail
+# bbcfbb1 (2026-12-27, farther-2026-12-27): a CPU access to VRAM takes ACCESS_LATENCY_DOTS (6)
+# at the next dot, then the CPU's next slot, and none is done in the first SYNC_WINDOW_DOTS (8)
+# of the VDC's horizontal sync (Vdc.access_done; pcengine-python docs/vram-access.md: TEST ROM,
+# Covell's CPU test; the stop's place OBSERVED on Mesen2), over
 # 49ea495 (2026-12-24, sprite-fetch-2026-12-23): the CPU waits while the next line's sprites
 # are fetched (SPRITE_FETCH_DOTS, HELD_REGISTERS, fetch_sprites/sprite_fetch_end, slot_time and
 # Sequencer.line_to_come; pcengine-python docs/sprite-fetch.md: DOC for the slots, OBSERVED on
@@ -14,7 +18,7 @@ set -euo pipefail
 # here, the default 32,768 words is unchanged), over bd8ac38 (the HuC6270 broken out of
 # pcengine-python with its history, the line geometry as parameters, the PC-FX's 16-bit port and
 # raw pixels).
-COMMIT=49ea49561241a43e7fab325c3a76422399b7879f
+COMMIT=bbcfbb1ba6506d9735966bdf5fadd89ba24cddda
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DEST="$ROOT/external/huc6270-python"
 SOURCE=${1:-https://github.com/alewman/huc6270-python.git}

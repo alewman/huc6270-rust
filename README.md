@@ -80,6 +80,7 @@ fn main() {
     let mut vdc = Vdc::new(None, 24, true); // the PC Engine's defaults (vblank_lead 24)
     register(&mut vdc, r::MAWR, 0x0100); // the video-memory address to write at
     register(&mut vdc, r::VRW, 0x1234); // the word; stored when its high byte arrives
+    vdc.catch_up(100); // the access is done 6 dots later, at the CPU's next slot
     assert_eq!(vdc.vram[0x100], 0x1234);
     assert_eq!(vdc.regs.value[r::MAWR], 0x0101); // the address has stepped on by one
     vdc.hsync(0, 4); // a host starts each line; here 4 master clocks a dot
